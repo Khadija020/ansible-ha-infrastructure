@@ -1,0 +1,10 @@
+*.retry
+.vault_pass
+mots.txt
+*hydra*
+failover.log
+*.log
+pki/*.key
+pki/*.srl
+group_vars/all/vault.yml
+roles/haproxy/files/site.pem

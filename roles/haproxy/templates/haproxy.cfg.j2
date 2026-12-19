@@ -1,0 +1,27 @@
+global
+    log /dev/log local0
+    log /dev/log local1 notice
+    maxconn 256
+    ssl-default-bind-options ssl-min-ver TLSv1.2
+
+defaults
+    log global
+    mode http
+    option httplog
+    option dontlognull
+    timeout connect 5s
+    timeout client 50s
+    timeout server 50s
+
+frontend http_front
+   bind *:80
+   bind *:443 ssl crt /etc/haproxy/certs/site.pem
+   http-request redirect scheme https unless { ssl_fc }
+   default_backend web_servers
+
+backend web_servers
+   balance roundrobin
+   option httpchk GET /
+{% for h in groups['webservers'] %}
+   server {{ h }} {{ hostvars[h].ansible_host | default(h) }}:80 check
+{% endfor %}

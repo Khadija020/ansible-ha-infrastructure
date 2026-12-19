@@ -1,0 +1,28 @@
+---
+- name: Mettre a jour le cache apt
+  apt: { update_cache: yes, cache_valid_time: 3600 }
+  ignore_errors: yes
+
+- name: Installer HAProxy
+  apt: { name: haproxy, state: present }
+
+- name: Creer le dossier des certificats
+  file: { path: /etc/haproxy/certs, state: directory, mode: '0700' }
+
+- name: Deployer le certificat du site (dechiffre par Vault)
+  copy: { src: site.pem, dest: /etc/haproxy/certs/site.pem, mode: '0600' }
+  notify: Restart HAProxy
+
+- name: Autoriser HTTPS dans le pare-feu
+  community.general.ufw: { rule: allow, port: '443', proto: tcp }
+
+- name: Configurer HAProxy
+  template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    backup: yes
+    validate: 'haproxy -c -f %s'
+  notify: Restart HAProxy
+
+- name: Demarrer et activer HAProxy
+  service: { name: haproxy, state: started, enabled: yes }

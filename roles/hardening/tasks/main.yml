@@ -1,0 +1,148 @@
+---
+- name: Durcir la configuration SSH
+  copy:
+    dest: /etc/ssh/sshd_config.d/99-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      PubkeyAuthentication yes
+      PermitEmptyPasswords no
+      KbdInteractiveAuthentication no
+      KerberosAuthentication no
+      GSSAPIAuthentication no
+      X11Forwarding no
+      AllowTcpForwarding no
+      AllowAgentForwarding no
+      MaxAuthTries 3
+      MaxSessions 2
+      LoginGraceTime 30
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+      TCPKeepAlive no
+      Compression no
+      LogLevel VERBOSE
+      Banner /etc/issue.net
+    mode: '0644'
+  notify: Restart SSH
+- name: Installer UFW
+  apt:
+    name: ufw
+    state: present
+- name: Autoriser SSH dans le pare-feu
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+- name: Autoriser HTTP dans le pare-feu
+  community.general.ufw:
+    rule: allow
+    port: '80'
+    proto: tcp
+- name: Activer le pare-feu
+  community.general.ufw:
+    state: enabled
+    policy: deny
+- name: Installer fail2ban
+  apt:
+    name: fail2ban
+    state: present
+- name: Configurer fail2ban pour SSH
+  copy:
+    dest: /etc/fail2ban/jail.local
+    content: |
+      [sshd]
+      enabled = true
+      maxretry = 3
+      bantime = 600
+  notify: Restart fail2ban
+- name: Activer fail2ban
+  service:
+    name: fail2ban
+    state: started
+    enabled: true
+- name: Installer unattended-upgrades
+  apt:
+    name: unattended-upgrades
+    state: present
+- name: Activer les mises a jour automatiques
+  copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+- name: Installer auditd et pwquality
+  apt:
+    name:
+    - auditd
+    - libpam-pwquality
+    state: present
+  ignore_errors: true
+- name: Durcir les parametres reseau (sysctl)
+  copy:
+    dest: /etc/sysctl.d/99-hardening.conf
+    content: |
+      net.ipv4.conf.all.accept_redirects = 0
+      net.ipv4.conf.all.send_redirects = 0
+      net.ipv4.conf.all.accept_source_route = 0
+      net.ipv4.icmp_echo_ignore_broadcasts = 1
+      net.ipv4.tcp_syncookies = 1
+      kernel.randomize_va_space = 2
+  notify: Appliquer sysctl
+- name: Bloquer les modules kernel inutiles
+  copy:
+    dest: /etc/modprobe.d/99-hardening.conf
+    content: |
+      install cramfs /bin/true
+      install freevxfs /bin/true
+      install jffs2 /bin/true
+      install udf /bin/true
+      install dccp /bin/true
+      install sctp /bin/true
+      install rds /bin/true
+      install tipc /bin/true
+- name: Expiration et politique des mots de passe
+  lineinfile:
+    path: /etc/login.defs
+    regexp: ^#?{{ item.k }}
+    line: '{{ item.k }} {{ item.v }}'
+  loop:
+  - k: PASS_MAX_DAYS
+    v: '90'
+  - k: PASS_MIN_DAYS
+    v: '1'
+  - k: PASS_WARN_AGE
+    v: '7'
+  - k: UMASK
+    v: '027'
+- name: Banniere d'avertissement
+  copy:
+    dest: /etc/issue.net
+    content: |
+      Acces reserve aux personnes autorisees. Activite enregistree.
+- name: Politique de mot de passe forte
+  copy:
+    dest: /etc/security/pwquality.conf
+    content: |
+      minlen = 12
+      dcredit = -1
+      ucredit = -1
+      lcredit = -1
+      ocredit = -1
+- name: Desactiver les core dumps
+  copy:
+    dest: /etc/security/limits.d/99-coredump.conf
+    content: |
+      * hard core 0
+- name: Desactiver les services inutiles
+  systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: no
+    masked: yes
+  loop:
+    - ModemManager.service
+    - multipathd.service
+    - multipathd.socket
+    - udisks2.service
+    - upower.service
+    - fwupd.service
+  ignore_errors: yes

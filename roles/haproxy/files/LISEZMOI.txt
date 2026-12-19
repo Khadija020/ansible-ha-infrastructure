@@ -1,0 +1,1 @@
+Placer ici site.pem (certificat + cle privee), chiffre avec ansible-vault.

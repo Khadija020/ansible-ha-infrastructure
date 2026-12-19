@@ -1,0 +1,13 @@
+---
+- name: Mettre a jour le cache apt
+  apt: { update_cache: yes, cache_valid_time: 3600 }
+  ignore_errors: yes
+
+- name: Installer Nginx
+  apt: { name: nginx, state: present }
+
+- name: Demarrer et activer Nginx
+  service: { name: nginx, state: started, enabled: yes }
+
+- name: Page web personnalisee
+  template: { src: index.html.j2, dest: /var/www/html/index.html, mode: '0644' }

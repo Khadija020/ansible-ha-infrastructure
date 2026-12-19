@@ -1,0 +1,25 @@
+---
+- name: Installer Keepalived
+  apt:
+    name: keepalived
+    state: present
+    update_cache: yes
+
+- name: Autoriser le trafic VRRP venant de l'autre repartiteur
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ hostvars[item].ansible_host }}"
+  loop: "{{ groups['loadbalancers'] | difference([inventory_hostname]) }}"
+
+- name: Deployer la configuration Keepalived
+  template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    mode: '0644'
+  notify: Restart keepalived
+
+- name: Activer et demarrer Keepalived
+  service:
+    name: keepalived
+    state: started
+    enabled: yes

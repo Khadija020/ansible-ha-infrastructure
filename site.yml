@@ -1,0 +1,24 @@
+---
+- name: Durcissement de tous les serveurs
+  hosts: all
+  become: yes
+  roles:
+    - hardening
+
+- name: Serveurs web
+  hosts: webservers
+  become: yes
+  roles:
+    - nginx
+
+- name: Repartiteur de charge
+  hosts: loadbalancers
+  become: yes
+  roles:
+    - haproxy
+
+- name: Haute disponibilite des repartiteurs (Keepalived)
+  hosts: loadbalancers
+  become: yes
+  roles:
+    - keepalived

@@ -1,0 +1,42 @@
+---
+- name: Configure HAProxy Load Balancer
+  hosts: loadbalancers
+  become: yes
+
+  tasks:
+    - name: Configure HAProxy
+      copy:
+        content: |
+          global
+              log /dev/log local0
+              log /dev/log local1 notice
+              maxconn 256
+
+          defaults
+              log global
+              mode http
+              option httplog
+              option dontlognull
+              timeout connect 5s
+              timeout client 50s
+              timeout server 50s
+
+          frontend http_front
+             bind *:80
+             default_backend web_servers
+
+          backend web_servers
+             balance roundrobin
+             option httpchk GET /
+             server web1 192.168.50.11:80 check
+             server web2 192.168.50.12:80 check
+        dest: /etc/haproxy/haproxy.cfg
+        backup: yes
+        validate: 'haproxy -c -f %s'
+      notify: Restart HAProxy
+
+  handlers:
+    - name: Restart HAProxy
+      service:
+        name: haproxy
+        state: restarted
